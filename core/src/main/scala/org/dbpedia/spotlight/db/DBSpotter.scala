@@ -89,7 +89,7 @@ abstract class DBSpotter(
                 //The sub-chunk is in the dictionary, finish the processing of this chunk
                 val spotOcc = new SurfaceFormOccurrence(sfMatch.get, text, startOffset, Provenance.Annotation, spotScore(spot)._2)
                 spotOcc.setFeature(new Nominal("spot_type", chunkSpan.getType))
-                spotOcc.setFeature(new Feature("token_types", tokenTypes.slice(startToken, lastToken)))
+                spotOcc.setFeature(new Feature("token_types", tokenTypes.slice(startToken, endToken + 1)))
                 spots += spotOcc
                 break()
               }
