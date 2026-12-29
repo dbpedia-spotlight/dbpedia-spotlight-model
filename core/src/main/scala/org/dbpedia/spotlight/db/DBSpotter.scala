@@ -170,54 +170,30 @@ abstract class DBSpotter(
    */
   def dropOverlappingSpots(spots: Seq[SurfaceFormOccurrence]): java.util.LinkedList[SurfaceFormOccurrence] = {
 
-    val sortedSpots = spots.distinct.sortBy(sf => (sf.textOffset, sf.surfaceForm.name.length) )
+    val sortedSpots = spots.distinct.sortBy(sf => (sf.textOffset, sf.surfaceForm.name.length))
+    val kept = new java.util.LinkedList[SurfaceFormOccurrence]()
 
-    var remove = Set[Int]()
-    var lastSpot: SurfaceFormOccurrence = null
-
-    var i = 0
-    while (i < sortedSpots.size) {
-
-      val spot = sortedSpots(i)
-
-      if (lastSpot != null && lastSpot.intersects(spot)) {
-
-        val spotHasBetterType = typeOrder.indexOf(spot.featureValue[String]("spot_type")) < typeOrder.indexOf(lastSpot.featureValue[String]("spot_type"))
-        val spotIsLonger = spot.surfaceForm.name.length > lastSpot.surfaceForm.name.length
-
-        if(spotIsLonger && spot.spotProb > lastSpot.spotProb/2.0) {
-          remove += i-1
-          lastSpot = spot
-        } else if(!spotIsLonger && !(spot.spotProb > lastSpot.spotProb*2.0)) {
-          remove += i
-          lastSpot = lastSpot
-        } else if(spot.spotProb == lastSpot.spotProb && spotHasBetterType) {
-          remove += i-1
-          lastSpot = spot
-        } else if (spot.spotProb == lastSpot.spotProb && !spotHasBetterType) {
-          remove += i
-          lastSpot = lastSpot
-        } else if(spot.spotProb > lastSpot.spotProb) {
-          remove += i-1
-          lastSpot = spot
-        } else {
-          remove += i
-          lastSpot = lastSpot
-        }
+    sortedSpots.foreach { spot =>
+      // Rejected candidates can separate the previous winner from this spot in sortedSpots.
+      val lastSpot = kept.peekLast()
+      if (lastSpot == null || !lastSpot.intersects(spot)) {
+        kept.addLast(spot)
       } else {
-        lastSpot = spot
+        val spotIsLonger = spot.surfaceForm.name.length > lastSpot.surfaceForm.name.length
+        val replace =
+          if (spotIsLonger && spot.spotProb > lastSpot.spotProb / 2.0) true
+          else if (!spotIsLonger && !(spot.spotProb > lastSpot.spotProb * 2.0)) false
+          else if (spot.spotProb == lastSpot.spotProb)
+            typeOrder.indexOf(spot.featureValue[String]("spot_type")) < typeOrder.indexOf(lastSpot.featureValue[String]("spot_type"))
+          else spot.spotProb > lastSpot.spotProb
+
+        if (replace) {
+          kept.removeLast()
+          kept.addLast(spot)
+        }
       }
-
-      i += 1
     }
-
-    //This is super inefficient :(
-    val list = new java.util.LinkedList[SurfaceFormOccurrence]()
-    sortedSpots.zipWithIndex.foreach{ case (s: SurfaceFormOccurrence, i: Int) =>
-      if(!remove.contains(i))
-        list.add(s)
-    }
-    list
+    kept
   }
 
 }
